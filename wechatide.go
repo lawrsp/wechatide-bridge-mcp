@@ -16,13 +16,13 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-//go:embed skills/wechatide
+//go:embed wechatide-bridge-skills/wechatide
 var wechatideSkillFS embed.FS
 
 var wechatideSkill = skillGroup{
 	Name:    "wechatide",
 	FS:      wechatideSkillFS,
-	Root:    "skills/wechatide",
+	Root:    "wechatide-bridge-skills/wechatide",
 	URIBase: "wechatide://skill/",
 }
 

@@ -50,7 +50,7 @@ go build -o wechatide-bridge-mcp .
 GOOS=windows GOARCH=amd64 go build -trimpath -o wechatide-bridge-mcp.exe .
 ```
 
-技能文本通过 `go:embed` 编进二进制；修改 `skills/` 下的文件后要重新构建。
+技能文本通过 `go:embed` 编进二进制；修改 `wechatide-bridge-skills/` 下的文件后要重新构建。
 
 ## 运行
 
@@ -173,23 +173,23 @@ curl http://host.docker.internal:8787/healthz
 
 ## 技能
 
-`skills/` 是一个技能包，只有一个主入口 [`skills/SKILL.md`](skills/SKILL.md)：
+`wechatide-bridge-skills/` 是一个技能包，只有一个主入口 [`wechatide-bridge-skills/SKILL.md`](wechatide-bridge-skills/SKILL.md)：
 
 | 路径 | 作用 | 入口 |
 | --- | --- | --- |
-| [`skills/SKILL.md`](skills/SKILL.md) | 主技能：这里能干嘛、两个转发器、按工作类型去哪找 | `/wechatide-bridge` |
-| [`skills/cli/SKILL.md`](skills/cli/SKILL.md) | 原生 CLI 参考文档：`auto` 特判、选定子命令、自动化端口排障 | 主技能内引用 |
-| [`skills/wechatide/SKILL.md`](skills/wechatide/SKILL.md) | wechatide 参考文档（25 个文件） | 主技能内引用 |
+| [`wechatide-bridge-skills/SKILL.md`](wechatide-bridge-skills/SKILL.md) | 主技能：这里能干嘛、两个转发器、按工作类型去哪找 | `/wechatide-bridge` |
+| [`wechatide-bridge-skills/cli/SKILL.md`](wechatide-bridge-skills/cli/SKILL.md) | 原生 CLI 参考文档：`auto` 特判、选定子命令、自动化端口排障 | 主技能内引用 |
+| [`wechatide-bridge-skills/wechatide/SKILL.md`](wechatide-bridge-skills/wechatide/SKILL.md) | wechatide 参考文档（25 个文件） | 主技能内引用 |
 
-安装时把整个 `skills/` 目录作为一个技能安装：
+安装时把整个 `wechatide-bridge-skills/` 目录作为一个技能安装：
 
 ```bash
 mkdir -p ~/.dsh/skills
 mkdir -p ~/.dsh/skills/wechatide-bridge
-cp -r skills/. ~/.dsh/skills/wechatide-bridge/
+cp -r wechatide-bridge-skills/. ~/.dsh/skills/wechatide-bridge/
 ```
 
-只有主 `skills/SKILL.md` 设置了 `disable-model-invocation: true`：不会自动进入模型 catalog，需要用户用 `/wechatide-bridge` 手动调用。`cli/`、`wechatide/` 是主技能内的参考文档，不是独立技能入口。
+只有主 `wechatide-bridge-skills/SKILL.md` 设置了 `disable-model-invocation: true`：不会自动进入模型 catalog，需要用户用 `/wechatide-bridge` 手动调用。`cli/`、`wechatide/` 是主技能内的参考文档，不是独立技能入口。
 
 ## 技能工具与 resources
 
@@ -202,8 +202,8 @@ cp -r skills/. ~/.dsh/skills/wechatide-bridge/
 - 工具不传 `path` 时列出该组全部文件；传相对路径读取内容，例如 `{"path":"SKILL.md"}`、`{"path":"skills/automator/SKILL.md"}`。
 - 三组共 27 个文件，每个文件同时注册为 MCP resource。
 - `wechatide` 组来自上游技能包，25 个文件结构与上游一致；根 `SKILL.md` 删除了不再使用的 `name`/H1，文档里的直接 CLI 调用改为 bridge 的 `wechatide` MCP JSON，其余正文保留。
-- `cli` 与 `wechatide` 是主技能内的参考文档；只有主 `skills/SKILL.md` 是技能入口。
-- 给 `cli` 组加文件只需放进 `skills/cli/` 并重新构建，不会影响 `wechatide`。
+- `cli` 与 `wechatide` 是主技能内的参考文档；只有主 `wechatide-bridge-skills/SKILL.md` 是技能入口。
+- 给 `cli` 组加文件只需放进 `wechatide-bridge-skills/cli/` 并重新构建，不会影响 `wechatide`。
 - `wechatide` 参考里的 installer node 脚本、`project-config` 本地文件编辑不是 CLI 调用，bridge 不转发；这些步骤要在宿主机执行或由用户完成。
 
 ## 排障
