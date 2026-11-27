@@ -20,13 +20,6 @@ description: "Use when you are on a client machine and need the native WeChat De
 - 项目路径必须是 **bridge 宿主机能访问的绝对路径**（Windows 如 `C:\work\app`，Linux/macOS 如 `/work/app`）；Docker 容器内路径宿主机看不到。
 - 宿主机上的开发者工具需要已登录，并在「设置 → 安全设置」中开启服务端口和 CLI/HTTP 调用。
 
-可选连通性检查：
-
-```bash
-curl http://<bridge-host>:8787/healthz
-# {"autoPort":9420,"automationOpen":false,"ok":true}
-```
-
 ## 工具形状
 
 MCP 工具名是 `cli`，`arguments` 的主要字段是 `tool` + `args`：
