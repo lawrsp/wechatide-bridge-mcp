@@ -13,13 +13,27 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-//go:embed skills/wechatide-skill
-var embeddedSkills embed.FS
+//go:embed skills/SKILL.md
+var bridgeSkillFS embed.FS
 
-const embeddedSkillRoot = "skills/wechatide-skill"
+var bridgeSkill = skillGroup{
+	Name:    "wechatide_bridge",
+	FS:      bridgeSkillFS,
+	Root:    "skills",
+	URIBase: "wechatide-bridge://skill/",
+}
+
+// skillGroup is one independently maintained skill directory. Registering a
+// group adds a list/read tool and one MCP resource per file.
+type skillGroup struct {
+	Name    string
+	FS      embed.FS
+	Root    string
+	URIBase string
+}
 
 type skillInput struct {
-	Path string `json:"path,omitempty" jsonschema:"relative path inside the wechatide-skill group, for example skills/automator/SKILL.md; omit to list every file"`
+	Path string `json:"path,omitempty" jsonschema:"relative path inside the selected bundled skill, for example SKILL.md or skills/automator/SKILL.md; omit to list every file"`
 }
 
 type skillDocument struct {
@@ -28,20 +42,20 @@ type skillDocument struct {
 	Files   []string `json:"files,omitempty"`
 }
 
-func skillURI(rel string) string {
-	return "wechatide://skill/" + rel
+func (g skillGroup) uri(rel string) string {
+	return g.URIBase + rel
 }
 
-func skillFiles() ([]string, error) {
+func (g skillGroup) files() ([]string, error) {
 	var files []string
-	err := fs.WalkDir(embeddedSkills, embeddedSkillRoot, func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(g.FS, g.Root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
 			return nil
 		}
-		rel := strings.TrimPrefix(p, embeddedSkillRoot+"/")
+		rel := strings.TrimPrefix(p, g.Root+"/")
 		if rel == p {
 			return fmt.Errorf("unexpected embedded skill path %q", p)
 		}
@@ -68,12 +82,12 @@ func normalizeSkillPath(p string) (string, error) {
 	return p, nil
 }
 
-func readSkillFile(rel string) ([]byte, error) {
+func (g skillGroup) read(rel string) ([]byte, error) {
 	rel, err := normalizeSkillPath(rel)
 	if err != nil {
 		return nil, err
 	}
-	return embeddedSkills.ReadFile(embeddedSkillRoot + "/" + rel)
+	return g.FS.ReadFile(g.Root + "/" + rel)
 }
 
 func skillMIME(rel string) string {
@@ -89,36 +103,59 @@ func skillMIME(rel string) string {
 	}
 }
 
-// registerSkillResources exposes every bundled skill file as an MCP resource.
-// The same content is also reachable through the wechatide_skill tool for
-// clients that do not implement resources.
-func registerSkillResources(server *mcp.Server) error {
-	files, err := skillFiles()
-	if err != nil {
-		return err
-	}
-	for _, rel := range files {
-		data, err := readSkillFile(rel)
-		if err != nil {
-			return fmt.Errorf("read embedded skill %q: %w", rel, err)
-		}
-		uri := skillURI(rel)
-		mimeType := skillMIME(rel)
-		server.AddResource(&mcp.Resource{
-			URI:         uri,
-			Name:        rel,
-			Description: "wechatide-skill: " + rel,
-			MIMEType:    mimeType,
-			Size:        int64(len(data)),
-		}, func(_ context.Context, _ *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
-			data, err := readSkillFile(rel)
+// addSkillTool registers the list/read tool for one skill group. Adding files
+// under the embedded directory is enough to expose them; no server change.
+func addSkillTool(server *mcp.Server, g skillGroup) {
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        g.Name + "_skill",
+		Description: fmt.Sprintf("List or read the bundled %s skill. Call without a path to list every file, then pass a relative path to read one. The same files are exposed as %s<path> resources.", g.Name, g.URIBase),
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in skillInput) (*mcp.CallToolResult, skillDocument, error) {
+		if in.Path == "" {
+			files, err := g.files()
 			if err != nil {
-				return nil, mcp.ResourceNotFoundError(uri)
+				return nil, skillDocument{}, err
 			}
-			return &mcp.ReadResourceResult{
-				Contents: []*mcp.ResourceContents{{URI: uri, MIMEType: mimeType, Text: string(data)}},
-			}, nil
-		})
+			return nil, skillDocument{Files: files}, nil
+		}
+		data, err := g.read(in.Path)
+		if err != nil {
+			return nil, skillDocument{}, err
+		}
+		return nil, skillDocument{Path: in.Path, Content: string(data)}, nil
+	})
+}
+
+// registerSkillResources exposes every file of the given skill groups as MCP
+// resources. Clients that do not implement resources can use the tools instead.
+func registerSkillResources(server *mcp.Server, groups ...skillGroup) error {
+	for _, g := range groups {
+		files, err := g.files()
+		if err != nil {
+			return err
+		}
+		for _, rel := range files {
+			data, err := g.read(rel)
+			if err != nil {
+				return fmt.Errorf("read embedded skill %q: %w", rel, err)
+			}
+			uri := g.uri(rel)
+			mimeType := skillMIME(rel)
+			server.AddResource(&mcp.Resource{
+				URI:         uri,
+				Name:        g.Name + "/" + rel,
+				Description: g.Name + " skill: " + rel,
+				MIMEType:    mimeType,
+				Size:        int64(len(data)),
+			}, func(_ context.Context, _ *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+				data, err := g.read(rel)
+				if err != nil {
+					return nil, mcp.ResourceNotFoundError(uri)
+				}
+				return &mcp.ReadResourceResult{
+					Contents: []*mcp.ResourceContents{{URI: uri, MIMEType: mimeType, Text: string(data)}},
+				}, nil
+			})
+		}
 	}
 	return nil
 }

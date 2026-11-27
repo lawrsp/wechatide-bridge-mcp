@@ -32,13 +32,13 @@ func connectClient(t *testing.T, endpoint string) *mcp.ClientSession {
 	return session
 }
 
-func decodeState(t *testing.T, res *mcp.CallToolResult) AutomationState {
+func decodeState(t *testing.T, res *mcp.CallToolResult) WeChatCLIState {
 	t.Helper()
 	raw, err := json.Marshal(res.StructuredContent)
 	if err != nil {
 		t.Fatalf("marshal structured content: %v", err)
 	}
-	var state AutomationState
+	var state WeChatCLIState
 	if err := json.Unmarshal(raw, &state); err != nil {
 		t.Fatalf("unmarshal structured content %s: %v", raw, err)
 	}
@@ -49,7 +49,7 @@ func TestMCPToolsOverStreamableHTTP(t *testing.T) {
 	port := freePort(t)
 	project := t.TempDir()
 
-	a := NewAutomation(tempCLI(t), port, "host.docker.internal", 2*time.Second)
+	a := NewWeChatCLI(tempCLI(t), port, "host.docker.internal", 2*time.Second)
 	listeners := make(chan net.Listener, 1)
 	t.Cleanup(func() {
 		select {
@@ -84,30 +84,19 @@ func TestMCPToolsOverStreamableHTTP(t *testing.T) {
 	for _, tool := range tools.Tools {
 		names = append(names, tool.Name)
 	}
-	if got := strings.Join(names, ","); got != "automation_status,open_automation,wechatide,wechatide_skill" {
+	if got := strings.Join(names, ","); got != "cli,cli_skill,wechatide,wechatide_bridge_skill,wechatide_skill" {
 		t.Fatalf("tools = %s", got)
 	}
 
-	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "automation_status"})
-	if err != nil {
-		t.Fatalf("automation_status: %v", err)
-	}
-	if res.IsError {
-		t.Fatalf("automation_status returned error: %+v", res.Content)
-	}
-	if state := decodeState(t, res); state.Open || state.Port != port {
-		t.Errorf("unexpected status: %+v", state)
-	}
-
-	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "open_automation",
-		Arguments: map[string]any{"project": project},
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "auto", "args": []any{"--project", project}},
 	})
 	if err != nil {
-		t.Fatalf("open_automation: %v", err)
+		t.Fatalf("cli auto: %v", err)
 	}
 	if res.IsError {
-		t.Fatalf("open_automation returned error: %+v", res.Content)
+		t.Fatalf("cli auto returned error: %+v", res.Content)
 	}
 	state := decodeState(t, res)
 	if !state.Open || !state.Launched || state.AlreadyOpen {
@@ -121,14 +110,14 @@ func TestMCPToolsOverStreamableHTTP(t *testing.T) {
 	}
 
 	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "open_automation",
-		Arguments: map[string]any{"project": project},
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "auto", "args": []any{"--project", project}},
 	})
 	if err != nil {
-		t.Fatalf("second open_automation: %v", err)
+		t.Fatalf("second cli auto: %v", err)
 	}
 	if state := decodeState(t, res); !state.Open || !state.AlreadyOpen {
-		t.Errorf("second open_automation not idempotent: %+v", state)
+		t.Errorf("second cli auto not idempotent: %+v", state)
 	}
 
 	health, err := http.Get(ts.URL + "/healthz")
@@ -148,7 +137,7 @@ func TestMCPToolsOverStreamableHTTP(t *testing.T) {
 
 func TestMCPToolError(t *testing.T) {
 	port := freePort(t)
-	a := NewAutomation(tempCLI(t), port, "host.docker.internal", time.Second)
+	a := NewWeChatCLI(tempCLI(t), port, "host.docker.internal", time.Second)
 	a.run = func(context.Context, []string) (string, error) {
 		return "Error: not logged in", context.DeadlineExceeded
 	}
@@ -162,14 +151,14 @@ func TestMCPToolError(t *testing.T) {
 
 	session := connectClient(t, ts.URL+"/mcp")
 	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "open_automation",
-		Arguments: map[string]any{"project": t.TempDir()},
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "auto", "args": []any{"--project", t.TempDir()}},
 	})
 	if err != nil {
 		t.Fatalf("CallTool: %v", err)
 	}
 	if !res.IsError {
-		t.Fatal("open_automation succeeded, want tool error")
+		t.Fatal("cli auto succeeded, want tool error")
 	}
 	text, ok := res.Content[0].(*mcp.TextContent)
 	if !ok {
@@ -194,7 +183,7 @@ func decodeOutput[T any](t *testing.T, res *mcp.CallToolResult) T {
 }
 
 func TestMCPWeChatIDETool(t *testing.T) {
-	a := NewAutomation(tempCLI(t), freePort(t), "host.docker.internal", time.Second)
+	a := NewWeChatCLI(tempCLI(t), freePort(t), "host.docker.internal", time.Second)
 	w := NewWeChatIDE("wechatide", "test-client", time.Second)
 	var got []string
 	w.run = func(_ context.Context, args []string) (string, string, int, error) {
@@ -251,7 +240,7 @@ func TestMCPWeChatIDETool(t *testing.T) {
 }
 
 func TestMCPSkillResources(t *testing.T) {
-	a := NewAutomation(tempCLI(t), freePort(t), "host.docker.internal", time.Second)
+	a := NewWeChatCLI(tempCLI(t), freePort(t), "host.docker.internal", time.Second)
 	handler, err := newHTTPHandler(a, NewWeChatIDE("wechatide", "test-client", time.Second))
 	if err != nil {
 		t.Fatalf("newHTTPHandler: %v", err)
@@ -282,16 +271,72 @@ func TestMCPSkillResources(t *testing.T) {
 		t.Fatalf("read SKILL.md: %v", err)
 	}
 	root := decodeOutput[skillDocument](t, res)
-	if !strings.Contains(root.Content, "通过 bridge 调用") {
-		t.Errorf("root skill does not describe the bridge: %q", root.Content[:200])
+	if !strings.Contains(root.Content, "运行前门禁") {
+		t.Errorf("root skill does not look like the upstream wechatide-skill: %q", root.Content[:200])
+	}
+
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "cli_skill"})
+	if err != nil {
+		t.Fatalf("cli_skill: %v", err)
+	}
+	cliList := decodeOutput[skillDocument](t, res)
+	if len(cliList.Files) != 1 || cliList.Files[0] != "SKILL.md" {
+		t.Fatalf("cli files = %v, want [SKILL.md]", cliList.Files)
+	}
+
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "cli_skill",
+		Arguments: map[string]any{"path": "SKILL.md"},
+	})
+	if err != nil {
+		t.Fatalf("read cli SKILL.md: %v", err)
+	}
+	cliRoot := decodeOutput[skillDocument](t, res)
+	if !strings.Contains(cliRoot.Content, "--auto-port") {
+		t.Error("cli skill does not document --auto-port")
+	}
+
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "wechatide_bridge_skill"})
+	if err != nil {
+		t.Fatalf("wechatide_bridge_skill: %v", err)
+	}
+	bridgeList := decodeOutput[skillDocument](t, res)
+	if len(bridgeList.Files) != 1 || bridgeList.Files[0] != "SKILL.md" {
+		t.Fatalf("bridge files = %v, want [SKILL.md]", bridgeList.Files)
+	}
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "wechatide_bridge_skill",
+		Arguments: map[string]any{"path": "SKILL.md"},
+	})
+	if err != nil {
+		t.Fatalf("read bridge SKILL.md: %v", err)
+	}
+	bridgeRoot := decodeOutput[skillDocument](t, res)
+	if !strings.Contains(bridgeRoot.Content, "wechatide/SKILL.md") || !strings.Contains(bridgeRoot.Content, "cli/SKILL.md") {
+		t.Error("bridge skill does not route to both sub-skills")
 	}
 
 	resources, err := session.ListResources(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("ListResources: %v", err)
 	}
-	if len(resources.Resources) != 25 {
-		t.Fatalf("resources = %d, want 25", len(resources.Resources))
+	if len(resources.Resources) != 27 {
+		t.Fatalf("resources = %d, want 27", len(resources.Resources))
+	}
+	cliURI := "cli://skill/SKILL.md"
+	if !containsResource(resources.Resources, cliURI) {
+		t.Fatalf("resource %q not listed", cliURI)
+	}
+	cliRead, err := session.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: cliURI})
+	if err != nil {
+		t.Fatalf("ReadResource %s: %v", cliURI, err)
+	}
+	if len(cliRead.Contents) != 1 || !strings.Contains(cliRead.Contents[0].Text, "--auto-port") {
+		t.Errorf("unexpected cli resource contents: %+v", cliRead.Contents)
+	}
+	bridgeURI := "wechatide-bridge://skill/SKILL.md"
+	if !containsResource(resources.Resources, bridgeURI) {
+		t.Fatalf("resource %q not listed", bridgeURI)
 	}
 	uri := "wechatide://skill/skills/automator/SKILL.md"
 	if !containsResource(resources.Resources, uri) {
@@ -301,7 +346,7 @@ func TestMCPSkillResources(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadResource: %v", err)
 	}
-	if len(read.Contents) != 1 || !strings.Contains(read.Contents[0].Text, "bridge 环境") {
+	if len(read.Contents) != 1 || !strings.Contains(read.Contents[0].Text, "automation_navigate") {
 		t.Errorf("unexpected resource contents: %+v", read.Contents)
 	}
 }
@@ -322,4 +367,164 @@ func containsResource(items []*mcp.Resource, uri string) bool {
 		}
 	}
 	return false
+}
+
+func TestParseAutoArgs(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		project string
+		port    int
+		extra   []string
+		wantErr bool
+	}{
+		{name: "empty", wantErr: true},
+		{name: "space form", args: []string{"--project", `C:\work\app`, "--auto-port", "9420"}, project: `C:\work\app`, port: 9420},
+		{name: "equals form", args: []string{`--project=C:\work\app`, "--auto-port=9420"}, project: `C:\work\app`, port: 9420},
+		{name: "project only", args: []string{"--project", `C:\work\app`}, project: `C:\work\app`},
+		{name: "bad port", args: []string{"--project", `C:\work\app`, "--auto-port", "70000"}, wantErr: true},
+		{name: "missing project value", args: []string{"--project"}, wantErr: true},
+		{name: "extra flags", args: []string{"--project", `C:\work\app`, "--auto-account", "touristappid", "--trust-project"}, project: `C:\work\app`, extra: []string{"--auto-account", "touristappid", "--trust-project"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			project, port, extra, err := parseAutoArgs(tt.args)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, tt.wantErr)
+			}
+			if tt.wantErr {
+				return
+			}
+			if project != tt.project || port != tt.port || strings.Join(extra, ",") != strings.Join(tt.extra, ",") {
+				t.Errorf("got project=%q port=%d extra=%v, want project=%q port=%d extra=%v", project, port, extra, tt.project, tt.port, tt.extra)
+			}
+		})
+	}
+}
+
+func TestMCPCLIPassesSubcommandThrough(t *testing.T) {
+	a := NewWeChatCLI(tempCLI(t), freePort(t), "host.docker.internal", 2*time.Second)
+	var got []string
+	a.runRaw = func(_ context.Context, args []string) (string, string, int, error) {
+		got = args
+		return "ok from cli", "", 0, nil
+	}
+	handler, err := newHTTPHandler(a, NewWeChatIDE("wechatide", "test-client", time.Second))
+	if err != nil {
+		t.Fatalf("newHTTPHandler: %v", err)
+	}
+	ts := httptest.NewServer(handler)
+	t.Cleanup(ts.Close)
+	session := connectClient(t, ts.URL+"/mcp")
+
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "close", "args": []any{"--project", `C:\work\app`}},
+	})
+	if err != nil {
+		t.Fatalf("cli close: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("cli close returned error: %+v", res.Content)
+	}
+	out := decodeOutput[cliOutput](t, res)
+	if out.ExitCode != 0 || out.Stdout != "ok from cli" {
+		t.Errorf("output = %+v", out)
+	}
+	if want := []string{"close", "--project", `C:\work\app`}; !equalStrings(got, want) {
+		t.Errorf("argv = %q, want %q", got, want)
+	}
+
+	a.runRaw = func(_ context.Context, args []string) (string, string, int, error) {
+		return "", "boom", 2, nil
+	}
+	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "upload", "args": []any{"--project", `C:\work\app`}},
+	})
+	if err != nil {
+		t.Fatalf("cli upload: %v", err)
+	}
+	if !res.IsError {
+		t.Fatal("non-zero CLI exit should be a tool error")
+	}
+	out = decodeOutput[cliOutput](t, res)
+	if out.ExitCode != 2 || out.Stderr != "boom" {
+		t.Errorf("output = %+v", out)
+	}
+}
+
+func TestMCPAutoDerivesAdvertisedHostFromRequest(t *testing.T) {
+	port := freePort(t)
+	project := t.TempDir()
+	a := NewWeChatCLI(tempCLI(t), port, "", 2*time.Second)
+	listeners := make(chan net.Listener, 1)
+	a.run = func(context.Context, []string) (string, error) {
+		l, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		if err != nil {
+			return "", err
+		}
+		listeners <- l
+		return "", nil
+	}
+	t.Cleanup(func() {
+		select {
+		case l := <-listeners:
+			l.Close()
+		default:
+		}
+	})
+
+	handler, err := newHTTPHandler(a, NewWeChatIDE("wechatide", "test-client", time.Second))
+	if err != nil {
+		t.Fatalf("newHTTPHandler: %v", err)
+	}
+	ts := httptest.NewServer(handler)
+	t.Cleanup(ts.Close)
+
+	session := connectClient(t, ts.URL+"/mcp")
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "auto", "args": []any{"--project", project}},
+	})
+	if err != nil {
+		t.Fatalf("cli auto: %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("cli auto returned error: %+v", res.Content)
+	}
+	state := decodeState(t, res)
+	if want := "ws://127.0.0.1:" + strconv.Itoa(port); state.WSEndpoint != want {
+		t.Fatalf("wsEndpoint = %q, want %q", state.WSEndpoint, want)
+	}
+}
+
+func TestMCPCLIRejectsUnsupportedCommand(t *testing.T) {
+	a := NewWeChatCLI(tempCLI(t), freePort(t), "host.docker.internal", time.Second)
+	a.runRaw = func(context.Context, []string) (string, string, int, error) {
+		t.Fatal("RunCommand should reject unsupported commands before running the CLI")
+		return "", "", 0, nil
+	}
+	handler, err := newHTTPHandler(a, NewWeChatIDE("wechatide", "test-client", time.Second))
+	if err != nil {
+		t.Fatalf("newHTTPHandler: %v", err)
+	}
+	ts := httptest.NewServer(handler)
+	t.Cleanup(ts.Close)
+	session := connectClient(t, ts.URL+"/mcp")
+
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "deploy", "args": []any{}},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if !res.IsError {
+		t.Fatal("unsupported cli command should be a tool error")
+	}
+	text, ok := res.Content[0].(*mcp.TextContent)
+	if !ok || !strings.Contains(text.Text, "unsupported cli command") {
+		t.Fatalf("unexpected error content: %+v", res.Content)
+	}
 }

@@ -134,7 +134,7 @@ func TestWeChatIDEInputValidation(t *testing.T) {
 			name:    "timeout too large",
 			wechat:  NewWeChatIDE("wechatide", "test-client", time.Second),
 			input:   wechatideInput{Tool: "project_list", TimeoutSeconds: 601},
-			wantErr: "at most 600",
+			wantErr: "between 0 and 600",
 		},
 		{
 			name:    "missing cli path",

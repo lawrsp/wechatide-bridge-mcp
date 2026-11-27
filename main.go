@@ -20,7 +20,7 @@ func defaultCLIPath() string {
 	if runtime.GOOS == "windows" {
 		return defaultWindowsCLIPath
 	}
-	return ""
+	return "cli"
 }
 
 func defaultWeChatIDEPath() string {
@@ -31,20 +31,20 @@ func defaultWeChatIDEPath() string {
 }
 
 func main() {
-	listen := flag.String("listen", "0.0.0.0:8787", "address to listen on; must be reachable from Docker/WSL")
-	cliPath := flag.String("wechat-cli", defaultCLIPath(), "path of the WeChat DevTools cli.bat on this host")
-	autoPort := flag.Int("auto-port", 9420, "DevTools automation port")
-	advertiseHost := flag.String("advertise-host", "host.docker.internal", "hostname clients use to reach the automation port")
-	timeout := flag.Duration("timeout", 120*time.Second, "maximum time to wait for the automation port to open")
-	wechatidePath := flag.String("wechatide", defaultWeChatIDEPath(), "path of the wechatide CLI on this host; the Windows default is the DevTools install directory")
-	wechatideClient := flag.String("wechatide-client", "wechatide-bridge-mcp", "default client name passed to wechatide -c when a call omits client")
+	listen := flag.String("listen", "0.0.0.0:8787", "address to listen on; must be reachable from Docker/WSL/LAN")
+	cliPath := flag.String("cli-path", defaultCLIPath(), "path of the WeChat DevTools CLI (cli.bat on Windows) on this host")
+	autoPort := flag.Int("auto-port", 9420, "default DevTools automation port for cli auto")
+	advertiseHost := flag.String("advertise-host", "", "hostname clients use to reach the automation port; empty derives it from the MCP request Host")
+	cliTimeout := flag.Duration("cli-timeout", 120*time.Second, "maximum time for one cli call or for the automation port to open")
+	wechatidePath := flag.String("wechatide-path", defaultWeChatIDEPath(), "path of the wechatide CLI on this host")
+	wechatideClient := flag.String("wechatide-client", "wechatide-bridge-mcp", "default client name used when a wechatide call omits client")
 	wechatideTimeout := flag.Duration("wechatide-timeout", 120*time.Second, "default timeout for one wechatide call")
 	flag.Parse()
 
-	automation := NewAutomation(*cliPath, *autoPort, *advertiseHost, *timeout)
+	cli := NewWeChatCLI(*cliPath, *autoPort, *advertiseHost, *cliTimeout)
 	wechatide := NewWeChatIDE(*wechatidePath, *wechatideClient, *wechatideTimeout)
 
-	handler, err := newHTTPHandler(automation, wechatide)
+	handler, err := newHTTPHandler(cli, wechatide)
 	if err != nil {
 		log.Fatalf("build mcp server: %v", err)
 	}
@@ -58,9 +58,13 @@ func main() {
 	log.Printf("wechatide-bridge-mcp %s", serverVersion)
 	log.Printf("listening on http://%s (MCP endpoint: /mcp)", *listen)
 	log.Printf("devtools cli: %s", *cliPath)
-	log.Printf("automation port: %d, advertised host: %s", *autoPort, *advertiseHost)
+	if *advertiseHost == "" {
+		log.Printf("automation port: %d, advertised host: derived from the MCP request Host", *autoPort)
+	} else {
+		log.Printf("automation port: %d, advertised host: %s", *autoPort, *advertiseHost)
+	}
 	log.Printf("wechatide CLI: %s (default client: %s)", *wechatidePath, *wechatideClient)
-	log.Printf("pass the project path to open_automation on each call")
+	log.Printf("pass --project on each cli auto call")
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

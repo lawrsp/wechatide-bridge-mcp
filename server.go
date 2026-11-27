@@ -3,103 +3,76 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"net"
 	"net/http"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const serverVersion = "0.1.1"
+const serverVersion = "0.2.0"
 
-const serverInstructions = `Bridge to WeChat DevTools running on the Windows host. For automation, call open_automation with the project's Windows path before running miniprogram-automator tests (it is idempotent), then pass the returned wsEndpoint to automator.connect(). If the automator closes the automation service, call open_automation again to reopen it. One IDE instance automates one project at a time.
+const serverInstructions = `wechatide-bridge is an MCP forwarding server. It runs on a host where the WeChat DevTools CLIs are installed and forwards each call from a client (Docker/WSL container or another machine) to that host.
 
-For all other DevTools operations (project windows, login, preview/upload, compile, debug, cloud functions/database), call the wechatide tool with client, tool and args; it runs the wechatide CLI on the Windows host. Read the bundled skill first: call wechatide_skill with no path to list files, or read the wechatide://skill/<path> resources.`
+It exposes two independent forwarders:
 
-type statusInput struct{}
+- cli: forwards one WeChat DevTools native CLI call. tool is the subcommand (auto, open, close, login, preview, upload, quit) and args are the original CLI arguments. tool=auto is special: it opens the automation port, waits until it is reachable, and returns open/port/project/wsEndpoint for miniprogram-automator connect(). Other subcommands return exitCode/stdout/stderr; a non-zero exit is a tool error. If the automator closes the service, call cli auto again. One IDE instance automates one project at a time.
+- wechatide: forwards one wechatide call to the bridge host (client + tool + args); use it for project windows, login, preview/upload, compile, debug and cloud operations.
 
-type openInput struct {
-	Project string `json:"project" jsonschema:"absolute Windows path of the mini program project to automate (required)"`
+The skill entry point is wechatide_bridge_skill (wechatide-bridge://skill/SKILL.md): it explains routing. cli_skill (cli://skill/<path>) and wechatide_skill (wechatide://skill/<path>) expose the bundled reference docs; each tool lists its own files when path is omitted.`
+
+// advertiseHostKey carries the host the MCP client used to reach this bridge,
+// so cli auto can return a wsEndpoint the client can actually connect to.
+type advertiseHostKey struct{}
+
+func advertiseHostFromContext(ctx context.Context) string {
+	host, _ := ctx.Value(advertiseHostKey{}).(string)
+	return host
 }
 
-func newMCPServer(a *Automation, w *WeChatIDE) (*mcp.Server, error) {
+func withAdvertiseHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if h, _, err := net.SplitHostPort(host); err == nil {
+			host = h
+		}
+		ctx := context.WithValue(r.Context(), advertiseHostKey{}, host)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+func newMCPServer(c *WeChatCLI, w *WeChatIDE) (*mcp.Server, error) {
 	server := mcp.NewServer(&mcp.Implementation{
 		Name:    "wechatide-bridge-mcp",
 		Version: serverVersion,
 	}, &mcp.ServerOptions{Instructions: serverInstructions})
 
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "automation_status",
-		Description: "Check whether the WeChat DevTools automation port is open. Returns open, port, the project the bridge opened it for (if known), and the wsEndpoint to pass to miniprogram-automator's connect().",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, _ statusInput) (*mcp.CallToolResult, AutomationState, error) {
-		state := a.Status()
-		log.Printf("automation_status: open=%v port=%d", state.Open, state.Port)
-		return nil, state, nil
-	})
-
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "open_automation",
-		Description: "Enable the WeChat DevTools automation port for a project by running cli.bat auto with --project and --auto-port. Idempotent: returns immediately if the port is already open. Returns the wsEndpoint to pass to miniprogram-automator's connect(). One project per IDE instance: fails if the port is already open for a different project.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in openInput) (*mcp.CallToolResult, AutomationState, error) {
-		log.Printf("open_automation: project=%q", in.Project)
-		state, err := a.Open(in.Project)
-		if err != nil {
-			log.Printf("open_automation failed: %v", err)
-			return nil, AutomationState{}, err
-		}
-		log.Printf("open_automation: open=%v alreadyOpen=%v launched=%v elapsedMs=%d", state.Open, state.AlreadyOpen, state.Launched, state.ElapsedMS)
-		return nil, state, nil
-	})
-
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "wechatide",
-		Description: "Run one wechatide CLI tool on the Windows host (equivalent to wechatide -c <client> <tool> <args...>). Use this for every WeChat DevTools operation beyond automation. Returns exitCode, stdout, stderr and durationMs; a non-zero exit code is reported as a tool error with the output preserved. Read the bundled skill with wechatide_skill before guessing tool names or flags.",
-	}, func(ctx context.Context, _ *mcp.CallToolRequest, in wechatideInput) (*mcp.CallToolResult, wechatideOutput, error) {
-		out, err := w.Run(ctx, in)
-		if err != nil {
-			log.Printf("wechatide failed: tool=%q: %v", in.Tool, err)
-			return nil, wechatideOutput{}, err
-		}
-		log.Printf("wechatide: client=%q tool=%q exitCode=%d durationMs=%d", in.Client, in.Tool, out.ExitCode, out.DurationMS)
-		return &mcp.CallToolResult{IsError: out.ExitCode != 0}, out, nil
-	})
-
-	mcp.AddTool(server, &mcp.Tool{
-		Name:        "wechatide_skill",
-		Description: "List or read the bundled wechatide-skill documentation: the root SKILL.md, the nine scene skills, references and tools.yaml. Call without a path to list every file, then pass a relative path to read one. The same files are exposed as wechatide://skill/<path> resources.",
-	}, func(_ context.Context, _ *mcp.CallToolRequest, in skillInput) (*mcp.CallToolResult, skillDocument, error) {
-		if in.Path == "" {
-			files, err := skillFiles()
-			if err != nil {
-				return nil, skillDocument{}, err
-			}
-			return nil, skillDocument{Files: files}, nil
-		}
-		data, err := readSkillFile(in.Path)
-		if err != nil {
-			return nil, skillDocument{}, err
-		}
-		return nil, skillDocument{Path: in.Path, Content: string(data)}, nil
-	})
-
-	if err := registerSkillResources(server); err != nil {
+	if err := c.Register(server); err != nil {
+		return nil, err
+	}
+	if err := w.Register(server); err != nil {
+		return nil, err
+	}
+	addSkillTool(server, bridgeSkill)
+	if err := registerSkillResources(server, bridgeSkill); err != nil {
 		return nil, err
 	}
 	return server, nil
 }
 
 // newHTTPHandler serves the MCP streamable HTTP endpoint and a small health
-// endpoint used to verify connectivity from Docker.
-func newHTTPHandler(a *Automation, w *WeChatIDE) (http.Handler, error) {
-	server, err := newMCPServer(a, w)
+// endpoint used to verify connectivity from Docker or another machine.
+func newHTTPHandler(c *WeChatCLI, w *WeChatIDE) (http.Handler, error) {
+	server, err := newMCPServer(c, w)
 	if err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
-	}, nil))
+	}, nil)
+	mux.Handle("/mcp", withAdvertiseHost(mcpHandler))
 	mux.HandleFunc("/healthz", func(rw http.ResponseWriter, _ *http.Request) {
-		state := a.Status()
+		state := c.Status()
 		rw.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(rw).Encode(map[string]any{
 			"ok":             true,

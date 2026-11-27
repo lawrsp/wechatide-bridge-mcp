@@ -3,20 +3,34 @@ package main
 import (
 	"bytes"
 	"context"
+	"embed"
 	"errors"
 	"fmt"
+	"log"
 	"os/exec"
 	"runtime"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+//go:embed skills/wechatide
+var wechatideSkillFS embed.FS
+
+var wechatideSkill = skillGroup{
+	Name:    "wechatide",
+	FS:      wechatideSkillFS,
+	Root:    "skills/wechatide",
+	URIBase: "wechatide://skill/",
+}
 
 const maxWeChatIDEOutput = 64 << 10
 
-// WeChatIDE proxies the wechatide CLI installed on the Windows host. The
-// bridge runs there because the CLI can only drive a DevTools instance on the
-// same desktop.
+// WeChatIDE proxies the wechatide CLI installed on the bridge host. The bridge
+// runs there because the CLI can only drive a DevTools instance on the same
+// desktop.
 type WeChatIDE struct {
 	Path          string
 	DefaultClient string
@@ -74,17 +88,17 @@ func (w *WeChatIDE) Run(ctx context.Context, in wechatideInput) (wechatideOutput
 	}
 
 	timeout := w.Timeout
+	if in.TimeoutSeconds < 0 || in.TimeoutSeconds > 600 {
+		return wechatideOutput{}, errors.New("timeoutSeconds must be between 0 and 600")
+	}
 	if in.TimeoutSeconds > 0 {
-		if in.TimeoutSeconds > 600 {
-			return wechatideOutput{}, errors.New("timeoutSeconds must be at most 600")
-		}
 		timeout = time.Duration(in.TimeoutSeconds) * time.Second
 	}
 	if timeout <= 0 {
 		timeout = 120 * time.Second
 	}
 	if w.Path == "" {
-		return wechatideOutput{}, errors.New("wechatide CLI is not configured: start the bridge with -wechatide <path to wechatide.exe>")
+		return wechatideOutput{}, errors.New("wechatide CLI is not configured: start the bridge with -wechatide-path <path to wechatide>")
 	}
 
 	args := make([]string, 0, 4+len(in.Args))
@@ -114,7 +128,7 @@ func (w *WeChatIDE) Run(ctx context.Context, in wechatideInput) (wechatideOutput
 	}
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
-			return out, fmt.Errorf("wechatide CLI %q was not found on the Windows host; install WeChat DevTools or pass -wechatide with the full path: %w", w.Path, err)
+			return out, fmt.Errorf("wechatide CLI %q was not found on the bridge host; install WeChat DevTools or pass -wechatide-path with the full path: %w", w.Path, err)
 		}
 		return out, fmt.Errorf("failed to run wechatide %q: %w", w.Path, err)
 	}
@@ -191,4 +205,23 @@ func (w *WeChatIDE) command(ctx context.Context, args []string) (*exec.Cmd, erro
 		}
 	}
 	return exec.CommandContext(ctx, path, args...), nil
+}
+
+// Register adds the wechatide tool and its bundled skill to server.
+func (w *WeChatIDE) Register(server *mcp.Server) error {
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "wechatide",
+		Description: "Forward one wechatide call to the bridge host. Use it for project windows, login, preview/upload, compile, debug and cloud operations. Returns exitCode, stdout, stderr and durationMs; a non-zero exit code is reported as a tool error with the output preserved. Read the bundled wechatide skill with wechatide_skill before guessing tool names or flags.",
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in wechatideInput) (*mcp.CallToolResult, wechatideOutput, error) {
+		out, err := w.Run(ctx, in)
+		if err != nil {
+			log.Printf("wechatide failed: tool=%q: %v", in.Tool, err)
+			return nil, wechatideOutput{}, err
+		}
+		log.Printf("wechatide: client=%q tool=%q exitCode=%d durationMs=%d", in.Client, in.Tool, out.ExitCode, out.DurationMS)
+		return &mcp.CallToolResult{IsError: out.ExitCode != 0}, out, nil
+	})
+
+	addSkillTool(server, wechatideSkill)
+	return registerSkillResources(server, wechatideSkill)
 }
