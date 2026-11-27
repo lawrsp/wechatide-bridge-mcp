@@ -125,6 +125,9 @@ func (a *WeChatCLI) OpenOnPortContext(ctx context.Context, project string, port 
 // another project returns an error instead of silently connecting the caller to
 // the wrong project.
 func (a *WeChatCLI) open(ctx context.Context, project string, port int, extra []string) (WeChatCLIState, error) {
+	if err := validateAutoExtra(extra); err != nil {
+		return WeChatCLIState{}, err
+	}
 	p := a.effectivePort(port)
 	project = strings.TrimSpace(project)
 	if project == "" {
@@ -413,6 +416,15 @@ func (a *WeChatCLI) RunCommand(ctx context.Context, tool string, args []string, 
 
 // parseAutoArgs parses the flags of the CLI's auto subcommand. It supports both
 // "--flag value" and "--flag=value".
+func validateAutoExtra(extra []string) error {
+	for _, arg := range extra {
+		if arg == "--trust-project" || strings.HasPrefix(arg, "--trust-project=") {
+			return errors.New("--trust-project is not allowed: the bridge refuses to auto-trust projects")
+		}
+	}
+	return nil
+}
+
 func parseAutoArgs(args []string) (project string, port int, extra []string, err error) {
 	for i := 0; i < len(args); i++ {
 		original := args[i]
@@ -430,6 +442,8 @@ func parseAutoArgs(args []string) (project string, port int, extra []string, err
 				value = args[i]
 			}
 			project = value
+		case "--trust-project":
+			return "", 0, nil, errors.New("--trust-project is not allowed: the bridge refuses to auto-trust projects")
 		case "--auto-port":
 			if value == "" {
 				i++
@@ -457,7 +471,7 @@ func parseAutoArgs(args []string) (project string, port int, extra []string, err
 func (a *WeChatCLI) Register(server *mcp.Server) error {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "cli",
-		Description: "Forward one WeChat DevTools CLI call to cli.bat on the bridge host. tool is the subcommand (supported: auto, open, close, login, preview, upload, quit) and args are the original CLI arguments. tool=auto is special: it opens the automation port (--project <host path> required, --auto-port <port> optional, defaults to -auto-port), waits until the port is reachable, and returns open, port, project and wsEndpoint for miniprogram-automator connect(). Other subcommands run as-is and return exitCode, stdout, stderr; a non-zero exit is a tool error. Extra auto flags such as --auto-account and --trust-project are passed through.",
+		Description: "Forward one WeChat DevTools CLI call to cli.bat on the bridge host. tool is the subcommand (supported: auto, open, close, login, preview, upload, quit) and args are the original CLI arguments. tool=auto is special: it opens the automation port (--project <host path> required, --auto-port <port> optional, defaults to -auto-port), waits until the port is reachable, and returns open, port, project and wsEndpoint for miniprogram-automator connect(). Other subcommands run as-is and return exitCode, stdout, stderr; a non-zero exit is a tool error. Extra auto flags such as --auto-account are passed through; --trust-project is rejected.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in cliInput) (*mcp.CallToolResult, cliOutput, error) {
 		tool := strings.TrimSpace(in.Tool)
 		if tool == "" {

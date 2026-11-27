@@ -381,14 +381,14 @@ func TestOpenAutoExtraFlagsArePassedThrough(t *testing.T) {
 		}
 	})
 
-	state, err := a.OpenOnPortContext(context.Background(), t.TempDir(), 0, []string{"--auto-account", "touristappid", "--trust-project"})
+	state, err := a.OpenOnPortContext(context.Background(), t.TempDir(), 0, []string{"--auto-account", "touristappid"})
 	if err != nil {
 		t.Fatalf("OpenOnPortContext: %v", err)
 	}
 	if !state.Open {
 		t.Fatalf("state = %+v", state)
 	}
-	want := []string{"auto", "--project", "", "--auto-port", strconv.Itoa(port), "--auto-account", "touristappid", "--trust-project"}
+	want := []string{"auto", "--project", "", "--auto-port", strconv.Itoa(port), "--auto-account", "touristappid"}
 	if len(got) != len(want) {
 		t.Fatalf("args = %v, want %v", got, want)
 	}
@@ -399,6 +399,15 @@ func TestOpenAutoExtraFlagsArePassedThrough(t *testing.T) {
 		if got[i] != want[i] {
 			t.Errorf("args[%d] = %q, want %q", i, got[i], want[i])
 		}
+	}
+}
+
+func TestOpenRejectsTrustProject(t *testing.T) {
+	port := freePort(t)
+	a := newTestWeChatCLI(t, port)
+	_, err := a.OpenOnPortContext(context.Background(), t.TempDir(), 0, []string{"--trust-project"})
+	if err == nil || !strings.Contains(err.Error(), "--trust-project is not allowed") {
+		t.Fatalf("err = %v, want --trust-project rejection", err)
 	}
 }
 

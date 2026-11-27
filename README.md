@@ -120,7 +120,7 @@ curl http://host.docker.internal:8787/healthz
 `auto` 特殊处理：
 
 - `--project` 必填；`--auto-port` 可省略，省略时用 `-auto-port`。
-- 其他 `auto` 参数（如 `--auto-account`、`--trust-project`）继续透传。
+- 其他 `auto` 参数（如 `--auto-account`）继续透传；`--trust-project` 会被拒绝，不透传。
 - 幂等：端口已为同一项目打开时直接返回 `alreadyOpen: true`，不重复启动 CLI。
 - 返回 `open`、`port`、`project`、`wsEndpoint`、`alreadyOpen`、`launched`、`elapsedMs`。
 

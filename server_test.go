@@ -384,7 +384,8 @@ func TestParseAutoArgs(t *testing.T) {
 		{name: "project only", args: []string{"--project", `C:\work\app`}, project: `C:\work\app`},
 		{name: "bad port", args: []string{"--project", `C:\work\app`, "--auto-port", "70000"}, wantErr: true},
 		{name: "missing project value", args: []string{"--project"}, wantErr: true},
-		{name: "extra flags", args: []string{"--project", `C:\work\app`, "--auto-account", "touristappid", "--trust-project"}, project: `C:\work\app`, extra: []string{"--auto-account", "touristappid", "--trust-project"}},
+		{name: "reject trust project", args: []string{"--project", `C:\work\app`, "--trust-project"}, wantErr: true},
+		{name: "extra flags", args: []string{"--project", `C:\work\app`, "--auto-account", "touristappid"}, project: `C:\work\app`, extra: []string{"--auto-account", "touristappid"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -496,6 +497,36 @@ func TestMCPAutoDerivesAdvertisedHostFromRequest(t *testing.T) {
 	state := decodeState(t, res)
 	if want := "ws://127.0.0.1:" + strconv.Itoa(port); state.WSEndpoint != want {
 		t.Fatalf("wsEndpoint = %q, want %q", state.WSEndpoint, want)
+	}
+}
+
+func TestMCPCLIRejectsTrustProject(t *testing.T) {
+	a := NewWeChatCLI(tempCLI(t), freePort(t), "host.docker.internal", time.Second)
+	a.run = func(context.Context, []string) (string, error) {
+		t.Fatal("--trust-project must be rejected before the CLI runs")
+		return "", nil
+	}
+	handler, err := newHTTPHandler(a, NewWeChatIDE("wechatide", "test-client", time.Second))
+	if err != nil {
+		t.Fatalf("newHTTPHandler: %v", err)
+	}
+	ts := httptest.NewServer(handler)
+	t.Cleanup(ts.Close)
+	session := connectClient(t, ts.URL+"/mcp")
+
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "cli",
+		Arguments: map[string]any{"tool": "auto", "args": []any{"--project", t.TempDir(), "--trust-project"}},
+	})
+	if err != nil {
+		t.Fatalf("CallTool: %v", err)
+	}
+	if !res.IsError {
+		t.Fatal("--trust-project should be a tool error")
+	}
+	text, ok := res.Content[0].(*mcp.TextContent)
+	if !ok || !strings.Contains(text.Text, "--trust-project is not allowed") {
+		t.Fatalf("unexpected error content: %+v", res.Content)
 	}
 }
 
