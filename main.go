@@ -56,12 +56,19 @@ func main() {
 	case command == "help" || command == "--help" || command == "-h":
 		usage()
 	case command == "automator":
-		os.Exit(runNativeCLI(server, "auto", rest))
-	case strings.HasPrefix(command, "sync_"):
-		os.Exit(runNativeCLI(server, strings.TrimPrefix(command, "sync_"), rest))
-	case strings.HasPrefix(command, "cli_") || strings.HasPrefix(command, "ide_"):
-		fmt.Fprintln(os.Stderr, `webridge: the cli_*/ide_* prefixes were removed; use "automator" for the automation port and "sync_open"/"sync_close"/"sync_login"/"sync_preview"/"sync_upload"/"sync_quit" for the synchronous operations`)
-		os.Exit(2)
+		os.Exit(runAutomator(server, rest))
+	case command == "sync_open":
+		os.Exit(runNativeCLI(server, "open", rest))
+	case command == "sync_close":
+		os.Exit(runNativeCLI(server, "close", rest))
+	case command == "sync_login":
+		os.Exit(runNativeCLI(server, "login", rest))
+	case command == "sync_preview":
+		os.Exit(runNativeCLI(server, "preview", rest))
+	case command == "sync_upload":
+		os.Exit(runNativeCLI(server, "upload", rest))
+	case command == "sync_quit":
+		os.Exit(runNativeCLI(server, "quit", rest))
 	default:
 		os.Exit(runWeChatIDE(server, command, rest))
 	}

@@ -14,10 +14,10 @@ webridge --server "$BRIDGE" health
 webridge --server "$BRIDGE" automator --project "$PROJECT"
 
 # 3. 读技能参考文档
-webridge --server "$BRIDGE" skill read wechatide/references/tool-index.md | head -n 20
+webridge --server "$BRIDGE" skill read references/command-index.md | head -n 20
 
-# 4. 调一个 wechatide 工具
+# 4. 查状态并调一个业务命令
 webridge --server "$BRIDGE" check_wechatide_status --skill-version 0.3.11 --client demo
 
 # 5. 关闭项目窗口
-webridge --server "$BRIDGE" sync_close --project "$PROJECT"
+webridge --server "$BRIDGE" close_project_window --project "$PROJECT"

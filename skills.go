@@ -16,8 +16,8 @@ import (
 //go:embed webridge-skill
 var webridgeSkillFS embed.FS
 
-// webridgeSkill is the only skill the bridge bundles: SKILL.md plus the cli
-// and wechatide reference docs under the same root.
+// webridgeSkill is the only skill the bridge bundles: the SKILL.md overview,
+// the functional skill directories, and the shared references under one root.
 var webridgeSkill = skillGroup{
 	Name:    "webridge",
 	FS:      webridgeSkillFS,
@@ -35,7 +35,7 @@ type skillGroup struct {
 }
 
 type skillInput struct {
-	Path string `json:"path,omitempty" jsonschema:"relative path inside the selected bundled skill, for example SKILL.md or wechatide/skills/automator/SKILL.md; omit to list every file"`
+	Path string `json:"path,omitempty" jsonschema:"relative path inside the selected bundled skill, for example SKILL.md or automator/SKILL.md; omit to list every file"`
 }
 
 type skillDocument struct {

@@ -11,14 +11,15 @@ import (
 
 const serverVersion = "0.3.0"
 
-const serverInstructions = `wechatide-bridge is an MCP forwarding server. It runs on a host where the WeChat DevTools CLIs are installed and forwards each call from a client (Docker/WSL container or another machine) to that host.
+const serverInstructions = `webridge is an MCP forwarding server. It runs on a host where WeChat DevTools is installed and forwards each call from a client (Docker/WSL container or another machine) to that host.
 
-It exposes two forwarders:
+The MCP endpoint exposes three tools:
 
-- cli: forwards one WeChat DevTools native CLI call. tool is the subcommand (auto, open, close, login, preview, upload, quit) and args are the original CLI arguments. tool=auto is special: it opens the automation port, waits until it is reachable, and returns open/port/project/wsEndpoint for miniprogram-automator connect(). Other subcommands return exitCode/stdout/stderr; a non-zero exit is a tool error. If the automator closes the service, call cli auto again. One IDE instance automates one project at a time.
-- wechatide: forwards one wechatide call to the bridge host (client + tool + args); use it for project windows, login, preview/upload, compile, debug and cloud operations.
+- cli: forwards one native WeChat DevTools CLI call (auto, open, close, login, preview, upload, quit). tool=auto is special: it opens the automation port, waits until it is reachable, and returns open/port/project/wsEndpoint for miniprogram-automator connect().
+- wechatide: forwards one wechatide call (client + tool + args) for project windows, login, preview/upload, compile, debug and cloud operations.
+- webridge_skill: lists or reads the bundled skill. The same files are exposed as webridge://skill/<path> resources.
 
-The same binary is the command-line client: webridge automator ... and webridge <tool> ... wrap these two tools. Read the bundled skill with webridge_skill (webridge://skill/<path>); it contains the webridge command reference and the wechatide tool rules.`
+The same binary is the command-line client. The CLI presents one unified command surface over both forwarders; the bundled skill is organized as one overview (SKILL.md) plus functional skills (initializer, project-manager, project-config, compiler, previewer, automator, debugger, cloudbase-operator) and shared references. Read the overview first; it routes each intent to exactly one functional skill. A pending+taskId result means the action is not finished: poll only login/auth tasks, otherwise remind the user and keep the task context.`
 
 // advertiseHostKey carries the host the MCP client used to reach this bridge,
 // so cli auto can return a wsEndpoint the client can actually connect to.

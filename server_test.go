@@ -254,10 +254,10 @@ func TestMCPSkillResources(t *testing.T) {
 		t.Fatalf("webridge_skill: %v", err)
 	}
 	list := decodeOutput[skillDocument](t, res)
-	if len(list.Files) != 25 {
-		t.Fatalf("files = %d, want 25: %v", len(list.Files), list.Files)
+	if len(list.Files) != 19 {
+		t.Fatalf("files = %d, want 19: %v", len(list.Files), list.Files)
 	}
-	for _, want := range []string{"SKILL.md", "wechatide/references/tool-index.md", "wechatide/skills/automator/SKILL.md", "wechatide/wechatide-tools/references/tools.yaml"} {
+	for _, want := range []string{"SKILL.md", "references/command-index.md", "initializer/SKILL.md", "automator/SKILL.md", "references/tools.yaml"} {
 		if !containsString(list.Files, want) {
 			t.Errorf("files missing %q", want)
 		}
@@ -271,23 +271,24 @@ func TestMCPSkillResources(t *testing.T) {
 		t.Fatalf("read SKILL.md: %v", err)
 	}
 	root := decodeOutput[skillDocument](t, res)
-	if !strings.Contains(root.Content, "automator 与 sync_*") || !strings.Contains(root.Content, "业务功能") {
-		t.Error("root skill does not contain both command references")
+	for _, want := range []string{"技能地图", "initializer/", "跨技能移交"} {
+		if !strings.Contains(root.Content, want) {
+			t.Errorf("root skill does not contain %q", want)
+		}
 	}
-
-	if !strings.Contains(root.Content, "--auto-port") {
-		t.Error("root skill does not document --auto-port")
+	if strings.Contains(root.Content, "webridge automator") || strings.Contains(root.Content, "sync_open") {
+		t.Error("root skill should be an overview without concrete commands")
 	}
 	if !strings.Contains(root.Content, "运行前门禁") {
-		t.Error("root skill does not contain the wechatide gate")
+		t.Error("root skill does not contain the shared gate")
 	}
 
 	resources, err := session.ListResources(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("ListResources: %v", err)
 	}
-	if len(resources.Resources) != 25 {
-		t.Fatalf("resources = %d, want 25", len(resources.Resources))
+	if len(resources.Resources) != 19 {
+		t.Fatalf("resources = %d, want 19", len(resources.Resources))
 	}
 	cliURI := "webridge://skill/SKILL.md"
 	if !containsResource(resources.Resources, cliURI) {
@@ -297,14 +298,14 @@ func TestMCPSkillResources(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadResource %s: %v", cliURI, err)
 	}
-	if len(cliRead.Contents) != 1 || !strings.Contains(cliRead.Contents[0].Text, "--auto-port") {
+	if len(cliRead.Contents) != 1 || !strings.Contains(cliRead.Contents[0].Text, "技能地图") {
 		t.Errorf("unexpected cli resource contents: %+v", cliRead.Contents)
 	}
 	rootURI := "webridge://skill/SKILL.md"
 	if !containsResource(resources.Resources, rootURI) {
 		t.Fatalf("resource %q not listed", rootURI)
 	}
-	uri := "webridge://skill/wechatide/skills/automator/SKILL.md"
+	uri := "webridge://skill/automator/SKILL.md"
 	if !containsResource(resources.Resources, uri) {
 		t.Fatalf("resource %q not listed", uri)
 	}

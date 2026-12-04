@@ -121,7 +121,7 @@ func TestWebridgeCLIAutoEndToEnd(t *testing.T) {
 	t.Cleanup(ts.Close)
 
 	stdout, stderr, code := captureOutput(t, func() int {
-		return runNativeCLI(ts.URL+"/mcp", "auto", []string{"--project", project})
+		return runAutomator(ts.URL+"/mcp", []string{"--project", project})
 	})
 	if code != 0 {
 		t.Fatalf("exit = %d, stderr = %s", code, stderr)
@@ -135,6 +135,20 @@ func TestWebridgeCLIAutoEndToEnd(t *testing.T) {
 	}
 	if want := "ws://127.0.0.1:" + strconv.Itoa(port); state.WSEndpoint != want {
 		t.Errorf("wsEndpoint = %q, want %q", state.WSEndpoint, want)
+	}
+}
+
+func TestAutomatorHelp(t *testing.T) {
+	_, stderr, code := captureOutput(t, func() int {
+		return runAutomator("", []string{"--help"})
+	})
+	if code != 0 {
+		t.Fatalf("exit = %d, stderr = %s", code, stderr)
+	}
+	for _, want := range []string{"webridge automator --project", "--auto-port", "--trust-project"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("automator help does not contain %q:\n%s", want, stderr)
+		}
 	}
 }
 
@@ -186,11 +200,11 @@ func TestWebridgeSkillListAndRead(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &files); err != nil {
 		t.Fatalf("decode files %q: %v", stdout, err)
 	}
-	if len(files) != 25 {
-		t.Fatalf("files = %d, want 25", len(files))
+	if len(files) != 19 {
+		t.Fatalf("files = %d, want 19", len(files))
 	}
-	if !containsString(files, "wechatide/references/tool-index.md") {
-		t.Errorf("files missing wechatide/references/tool-index.md")
+	if !containsString(files, "references/command-index.md") {
+		t.Errorf("files missing references/command-index.md")
 	}
 
 	stdout, stderr, code = captureOutput(t, func() int {
@@ -199,8 +213,8 @@ func TestWebridgeSkillListAndRead(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("skill read exit = %d, stderr = %s", code, stderr)
 	}
-	if !strings.Contains(stdout, "webridge automator") {
-		t.Errorf("cli reference does not show webridge automator: %q", stdout[:120])
+	if !strings.Contains(stdout, "技能地图") {
+		t.Errorf("root skill is not the overview: %q", stdout[:120])
 	}
 }
 
