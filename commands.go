@@ -267,7 +267,7 @@ returns open, port, project, wsEndpoint, alreadyOpen, launched and elapsedMs.
 func usage() {
 	fmt.Fprint(os.Stderr, `webridge <command> [args...] [options...]
 
-One unified command surface; every command forwards one call to the bridge host.
+Every command forwards one call to the bridge host.
 The bundled functional skills document when and how to use each command.
 
 Commands

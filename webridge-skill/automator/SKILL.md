@@ -16,7 +16,7 @@ description: >-
 - `miniprogram` → 小程序：selector、页面栈、page data。
 - `game` / `gamePlugin` → 小游戏：画布坐标触摸。
 
-二者工具集不同，不要混用。本 skill 使用统一命令面；端口命令的参数见下方「打开自动化端口」，其余动作枚举与参数以 `--help` / [references/tools.yaml](../references/tools.yaml) 为准。
+二者工具集不同，不要混用。端口命令的参数见下方「打开自动化端口」，其余动作枚举与参数以 `--help` / [references/tools.yaml](../references/tools.yaml) 为准。
 
 ---
 

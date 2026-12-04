@@ -4,7 +4,7 @@
 
 `webridge` 运行在安装了微信开发者工具的宿主机上。客户端（Docker/WSL 容器、局域网另一台机器）用同一个二进制，把一次命令转发到宿主机执行。
 
-客户端只面对**一套统一命令面**：会话、项目、编译、预览上传、自动化、调试、云开发都使用 `webridge <command>`，不需要区分底层是原生开发者工具 CLI 还是 wechatide CLI。
+会话、项目、编译、预览上传、自动化、调试、云开发都使用 `webridge <command>`。
 
 ## 命名
 
@@ -18,7 +18,7 @@ Docker / WSL / 局域网机器
   │  webridge <command>  →  MCP: http://<bridge-host>:8787/mcp
   ▼
 webridge serve（宿主机）
-  ├─ 统一命令（会话、项目、编译、预览上传、自动化、调试、云开发）
+  ├─ 命令转发（会话、项目、编译、预览上传、自动化、调试、云开发）
   │    └─ 按能力转发给宿主机上的开发者工具
   └─ automator：打开 9420（或 --auto-port）并等待就绪
 
@@ -230,7 +230,7 @@ cp -r webridge-skill ~/.dsh/skills/webridge
 }
 ```
 
-MCP 工具：`cli`、`wechatide`、`webridge_skill`（列出/读取整份技能）；资源前缀 `webridge://skill/<path>`。共 19 个资源。`cli` / `wechatide` 是底层转发工具，客户端统一用 `webridge` 命令即可，不需要直接区分。
+MCP 工具：`cli`、`wechatide`、`webridge_skill`（列出/读取整份技能）；资源前缀 `webridge://skill/<path>`。共 19 个资源。`cli` / `wechatide` 是底层转发工具，客户端使用 `webridge` 命令即可。
 
 健康检查：
 
@@ -256,7 +256,7 @@ curl http://host.docker.internal:8787/healthz
 
 服务没有鉴权。能访问 8787 的客户端可以：
 
-- 执行上述统一命令（包括 `upload`、`quit`）；
+- 执行上述命令（包括 `upload`、`quit`）；
 - 执行项目删除、云函数部署、云数据库写入等有副作用的操作。
 
 只在可信网络中使用，或在前置代理上加认证。不要把 8787 直接暴露到公网。

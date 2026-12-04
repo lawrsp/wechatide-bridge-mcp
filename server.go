@@ -19,7 +19,7 @@ The MCP endpoint exposes three tools:
 - wechatide: forwards one wechatide call (client + tool + args) for project windows, login, preview/upload, compile, debug and cloud operations.
 - webridge_skill: lists or reads the bundled skill. The same files are exposed as webridge://skill/<path> resources.
 
-The same binary is the command-line client. The CLI presents one unified command surface over both forwarders; the bundled skill is organized as one overview (SKILL.md) plus functional skills (initializer, project-manager, project-config, compiler, previewer, automator, debugger, cloudbase-operator) and shared references. Read the overview first; it routes each intent to exactly one functional skill. A pending+taskId result means the action is not finished: poll only login/auth tasks, otherwise remind the user and keep the task context.`
+The same binary is the command-line client. The bundled skill is organized as one overview (SKILL.md) plus functional skills (initializer, project-manager, project-config, compiler, previewer, automator, debugger, cloudbase-operator) and shared references. Read the overview first; it routes each intent to exactly one functional skill. A pending+taskId result means the action is not finished: poll only login/auth tasks, otherwise remind the user and keep the task context.`
 
 // advertiseHostKey carries the host the MCP client used to reach this bridge,
 // so cli auto can return a wsEndpoint the client can actually connect to.

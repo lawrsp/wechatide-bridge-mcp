@@ -1,13 +1,13 @@
 ---
 name: webridge
 disable-model-invocation: true
-description: "Use when you are on a client machine (Docker/WSL container or another host on the LAN) and need to drive WeChat DevTools on the host where it is installed. webridge exposes one unified command surface; this file is the overview, shared-rules and routing guide only. Concrete commands live in the functional skill directory selected here."
+description: "Use when you are on a client machine (Docker/WSL container or another host on the LAN) and need to drive WeChat DevTools on the host where it is installed. This file is the overview, shared-rules and routing guide only. Concrete commands live in the functional skill directory selected here."
 version: 0.3.11
 ---
 
 # webridge
 
-> 手动入口：`/webridge`。你运行在客户端；bridge 运行在宿主机。技能包只对外提供一套统一的 `webridge` 命令面，不区分 IDE 与 CLI，也不按底层实现拆分文档。
+> 手动入口：`/webridge`。你运行在客户端；bridge 运行在宿主机。
 
 ## 这是什么
 
@@ -118,7 +118,7 @@ version: 0.3.11
 
 1. 识别当前主目标，按「路由规则」选择一个功能 skill。
 2. 判断是否需要运行前门禁；只改配置时跳过门禁。
-3. 读取该功能 skill 的 `SKILL.md`，按其中的统一命令执行。
+3. 读取该功能 skill 的 `SKILL.md`，按其中的命令执行。
 4. 有匹配的 `pendingTask` 时先查旧任务，不要直接重发原操作。
 5. 主目标完成或需要切换时，按「跨技能移交」交接；结束则给出结果摘要。
 

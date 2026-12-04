@@ -1,6 +1,6 @@
 # 命令索引
 
-本索引按功能 skill 分组。所有命令都属于同一套 `webridge` 命令面，不区分底层实现；新任务只使用这里的命令。
+本索引按功能 skill 分组。新任务只使用这里的命令。
 
 - 对命令名或用法不确定时，先运行 `webridge <command> --help`，再查阅 [tools.yaml](tools.yaml) 的完整参数与返回字段。
 - `tools.yaml` 的 `scenes` **第一项为主归属**；多项时其余为可借用 skill。共享命令不要跨 skill 随意混用。
