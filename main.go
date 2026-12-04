@@ -48,7 +48,7 @@ func main() {
 	case command == "serve":
 		runServe(rest)
 	case command == "skill":
-		os.Exit(runSkill(server, rest))
+		os.Exit(runSkill(rest))
 	case command == "health":
 		os.Exit(runHealth(server, rest))
 	case command == "version" || command == "--version" || command == "-v":

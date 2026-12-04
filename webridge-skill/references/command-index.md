@@ -30,7 +30,7 @@ webridge <command> [args...] [--client NAME] [--token TOKEN] [--timeout N]
 | 命令 | 用途 |
 |------|------|
 | `serve` | 在宿主机启动 bridge 服务 |
-| `skill` | 列出或读取本技能包：`skill list` / `skill read <path>` |
+| `skill` | 列出或读取当前客户端二进制内置的技能包（本地，不需要 bridge 在线）：`skill list` / `skill read <path>` |
 | `health` | 检查 bridge 服务与自动化端口状态 |
 | `version` | 打印 webridge 版本 |
 | `help` | 查看命令帮助 |

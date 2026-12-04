@@ -182,16 +182,8 @@ func TestWebridgeWeChatIDELoginRoutesToWechatide(t *testing.T) {
 }
 
 func TestWebridgeSkillListAndRead(t *testing.T) {
-	cli := NewWeChatCLI(tempCLI(t), freePort(t), "host.docker.internal", time.Second)
-	handler, err := newHTTPHandler(cli, NewWeChatIDE("wechatide", "test-client", time.Second))
-	if err != nil {
-		t.Fatalf("newHTTPHandler: %v", err)
-	}
-	ts := httptest.NewServer(handler)
-	t.Cleanup(ts.Close)
-
 	stdout, stderr, code := captureOutput(t, func() int {
-		return runSkill(ts.URL+"/mcp", []string{"list"})
+		return runSkill([]string{"list"})
 	})
 	if code != 0 {
 		t.Fatalf("skill list exit = %d, stderr = %s", code, stderr)
@@ -208,7 +200,7 @@ func TestWebridgeSkillListAndRead(t *testing.T) {
 	}
 
 	stdout, stderr, code = captureOutput(t, func() int {
-		return runSkill(ts.URL+"/mcp", []string{"read", "SKILL.md"})
+		return runSkill([]string{"read", "SKILL.md"})
 	})
 	if code != 0 {
 		t.Fatalf("skill read exit = %d, stderr = %s", code, stderr)

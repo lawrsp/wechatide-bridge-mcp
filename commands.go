@@ -13,8 +13,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 var wechatideToolName = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
@@ -111,33 +109,22 @@ func runWeChatIDE(server, tool string, args []string) int {
 	return renderResult(res)
 }
 
-func runSkill(server string, args []string) int {
+func runSkill(args []string) int {
 	sub := "list"
 	if len(args) > 0 {
 		sub, args = args[0], args[1:]
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), commandTimeout(0))
-	defer cancel()
-	endpoint := resolveServer(server)
 
 	switch sub {
 	case "list":
 		if len(args) != 0 {
 			return printError(errors.New("usage: webridge skill list"))
 		}
-		res, err := callTool(ctx, endpoint, "webridge_skill", map[string]any{})
+		files, err := webridgeSkill.files()
 		if err != nil {
 			return printError(err)
 		}
-		if res.IsError {
-			fmt.Fprintln(os.Stderr, firstText(res))
-			return 1
-		}
-		var doc skillDocument
-		if err := decodeStructured(res, &doc); err != nil {
-			return printError(err)
-		}
-		out, err := json.MarshalIndent(doc.Files, "", "  ")
+		out, err := json.MarshalIndent(files, "", "  ")
 		if err != nil {
 			return printError(err)
 		}
@@ -147,20 +134,12 @@ func runSkill(server string, args []string) int {
 		if len(args) != 1 {
 			return printError(errors.New("usage: webridge skill read <path>"))
 		}
-		res, err := callTool(ctx, endpoint, "webridge_skill", map[string]any{"path": args[0]})
+		data, err := webridgeSkill.read(args[0])
 		if err != nil {
 			return printError(err)
 		}
-		if res.IsError {
-			fmt.Fprintln(os.Stderr, firstText(res))
-			return 1
-		}
-		var doc skillDocument
-		if err := decodeStructured(res, &doc); err != nil {
-			return printError(err)
-		}
-		fmt.Print(doc.Content)
-		if !strings.HasSuffix(doc.Content, "\n") {
+		fmt.Print(string(data))
+		if !strings.HasSuffix(string(data), "\n") {
 			fmt.Println()
 		}
 		return 0
@@ -256,14 +235,6 @@ func splitOptions(args []string) ([]string, commandOptions, error) {
 	return rest, opts, nil
 }
 
-func decodeStructured(res *mcp.CallToolResult, v any) error {
-	raw, err := json.Marshal(res.StructuredContent)
-	if err != nil {
-		return fmt.Errorf("encode result: %w", err)
-	}
-	return json.Unmarshal(raw, v)
-}
-
 // helpRequested reports whether args ask for help before a "--" terminator.
 // The automator command is handled locally because the native CLI auto
 // subcommand requires --project before it would show its own help.
@@ -318,7 +289,7 @@ Commands
   cloud_*
         Cloud development.
   serve     run the bridge server on this host.
-  skill     list or read the bundled skill: skill list | skill read <path>.
+  skill     list or read the skill bundled in this binary: skill list | skill read <path>.
   health    check the bridge server.
   version   print the webridge version.
   help      this help.

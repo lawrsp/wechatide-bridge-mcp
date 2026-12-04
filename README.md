@@ -169,6 +169,8 @@ webridge health
 webridge version
 ```
 
+`webridge skill` 读取当前客户端二进制内置的技能包，不需要 bridge 在线；`health` 和业务命令仍需要连接 bridge。
+
 ## 工作流：跑 automator
 
 1. 拿 `wsEndpoint`：
