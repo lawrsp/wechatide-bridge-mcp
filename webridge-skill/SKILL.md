@@ -27,12 +27,14 @@ version: 0.3.11
 4. 运行前检查、异步任务、安全边界、项目错误等跨功能规则，统一读 `references/`，功能 skill 不再重复定义。
 5. 通过 bridge 的技能资源也可以读取本包任意文件，资源路径为 `webridge://skill/<path>`。
 
-## 技能地图
+## 技能地图与路由
+
+按**当前主目标**选择一个功能目录；多目标时先完成阻塞项，再移交。
 
 | 目录 | 负责 | 典型意图 |
 |------|------|----------|
 | [initializer/](initializer/SKILL.md) | 环境与会话：状态、登录、项目窗口、退出、AppID、运行时上下文 | 连接开发者工具、登录、打开或接管项目、查可用 AppID、退出 |
-| [project-manager/](project-manager/SKILL.md) | 项目列表与代码片段；从零创建项目 | 项目列表、导入项目、分享/导入代码片段、从列表移除、新建项目 |
+| [project-manager/](project-manager/SKILL.md) | 项目列表与代码片段；[从零创建项目](project-manager/references/create-project-guide.md) | 项目列表、导入项目、分享/导入代码片段、从列表移除、新建项目 |
 | [project-config/](project-config/SKILL.md) | `project.config.json` / `project.private.config.json` 本地配置 | 关域名校验、热重载、ES6/增强编译、`miniprogramRoot`、`appid`、基础库 |
 | [compiler/](compiler/SKILL.md) | 编译与模拟器刷新、构建 npm | 编译到某页、刷新模拟器、校验 WXML/WXSS、构建 npm |
 | [previewer/](previewer/SKILL.md) | 预览、二维码、上传体验版 | 发到手机预览、生成预览二维码、上传代码/发布体验版 |
@@ -40,22 +42,7 @@ version: 0.3.11
 | [debugger/](debugger/SKILL.md) | 运行时诊断与取证 | console/network 日志、截图、wx API 诊断、清缓存 |
 | [cloudbase-operator/](cloudbase-operator/SKILL.md) | 云开发资源 | 云环境、云函数、云数据库、云存储、消息推送 |
 
-## 路由规则
-
-按**当前主目标**选择一个功能 skill；多目标时先完成阻塞项，再移交。
-
-| 用户意图 | 去读 |
-|----------|------|
-| 从零创建小程序/小游戏项目（目录 + 配置 + 导入列表） | [project-manager/ 的创建指南](project-manager/references/create-project-guide.md) |
-| 打开/关闭项目窗口、登录、AppID、运行时上下文 | [initializer/](initializer/SKILL.md) |
-| 项目列表查询/导入/移除、代码片段分享/导入（不开窗口） | [project-manager/](project-manager/SKILL.md) |
-| 只改 `project.config.json`、不改开发者工具状态 | [project-config/](project-config/SKILL.md) |
-| 编译页面、单文件编译、构建 npm、刷新模拟器 | [compiler/](compiler/SKILL.md) |
-| 预览、二维码、上传体验版 | [previewer/](previewer/SKILL.md) |
-| 打开自动化端口、点击、输入、滚动、页面断言、自动化脚本 | [automator/](automator/SKILL.md) |
-| console / network / 截图取证 / 状态诊断 | [debugger/](debugger/SKILL.md) |
-| 云环境、云函数、云数据库、云存储、消息推送 | [cloudbase-operator/](cloudbase-operator/SKILL.md) |
-| 小程序地图组件 / 腾讯位置服务 API | 本包不处理，见 [references/map-skill-index.md](references/map-skill-index.md) |
+小程序地图组件 / 腾讯位置服务 API 不在本包内，见 [references/map-skill-index.md](references/map-skill-index.md)。
 
 选择原则：
 
