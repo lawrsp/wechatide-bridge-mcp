@@ -9,7 +9,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const serverVersion = "0.3.1"
+const serverVersion = "0.3.2"
 
 const serverInstructions = `webridge is an MCP forwarding server. It runs on a host where WeChat DevTools is installed and forwards each call from a client (Docker/WSL container or another machine) to that host.
 
