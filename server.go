@@ -9,16 +9,16 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const serverVersion = "0.2.0"
+const serverVersion = "0.3.0"
 
 const serverInstructions = `wechatide-bridge is an MCP forwarding server. It runs on a host where the WeChat DevTools CLIs are installed and forwards each call from a client (Docker/WSL container or another machine) to that host.
 
-It exposes two independent forwarders:
+It exposes two forwarders:
 
 - cli: forwards one WeChat DevTools native CLI call. tool is the subcommand (auto, open, close, login, preview, upload, quit) and args are the original CLI arguments. tool=auto is special: it opens the automation port, waits until it is reachable, and returns open/port/project/wsEndpoint for miniprogram-automator connect(). Other subcommands return exitCode/stdout/stderr; a non-zero exit is a tool error. If the automator closes the service, call cli auto again. One IDE instance automates one project at a time.
 - wechatide: forwards one wechatide call to the bridge host (client + tool + args); use it for project windows, login, preview/upload, compile, debug and cloud operations.
 
-The skill entry point is wechatide_bridge_skill (wechatide-bridge://skill/SKILL.md): it explains routing. cli_skill (cli://skill/<path>) and wechatide_skill (wechatide://skill/<path>) expose the bundled reference docs; each tool lists its own files when path is omitted.`
+The same binary is the command-line client: webridge automator ... and webridge <tool> ... wrap these two tools. Read the bundled skill with webridge_skill (webridge://skill/<path>); it contains the webridge command reference and the wechatide tool rules.`
 
 // advertiseHostKey carries the host the MCP client used to reach this bridge,
 // so cli auto can return a wsEndpoint the client can actually connect to.
@@ -42,7 +42,7 @@ func withAdvertiseHost(next http.Handler) http.Handler {
 
 func newMCPServer(c *WeChatCLI, w *WeChatIDE) (*mcp.Server, error) {
 	server := mcp.NewServer(&mcp.Implementation{
-		Name:    "wechatide-bridge-mcp",
+		Name:    "webridge",
 		Version: serverVersion,
 	}, &mcp.ServerOptions{Instructions: serverInstructions})
 
@@ -52,8 +52,8 @@ func newMCPServer(c *WeChatCLI, w *WeChatIDE) (*mcp.Server, error) {
 	if err := w.Register(server); err != nil {
 		return nil, err
 	}
-	addSkillTool(server, bridgeSkill)
-	if err := registerSkillResources(server, bridgeSkill); err != nil {
+	addSkillTool(server, webridgeSkill)
+	if err := registerSkillResources(server, webridgeSkill); err != nil {
 		return nil, err
 	}
 	return server, nil

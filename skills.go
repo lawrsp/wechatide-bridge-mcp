@@ -13,14 +13,16 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-//go:embed wechatide-bridge-skills/SKILL.md
-var bridgeSkillFS embed.FS
+//go:embed webridge-skill
+var webridgeSkillFS embed.FS
 
-var bridgeSkill = skillGroup{
-	Name:    "wechatide_bridge",
-	FS:      bridgeSkillFS,
-	Root:    "wechatide-bridge-skills",
-	URIBase: "wechatide-bridge://skill/",
+// webridgeSkill is the only skill the bridge bundles: SKILL.md plus the cli
+// and wechatide reference docs under the same root.
+var webridgeSkill = skillGroup{
+	Name:    "webridge",
+	FS:      webridgeSkillFS,
+	Root:    "webridge-skill",
+	URIBase: "webridge://skill/",
 }
 
 // skillGroup is one independently maintained skill directory. Registering a
@@ -33,7 +35,7 @@ type skillGroup struct {
 }
 
 type skillInput struct {
-	Path string `json:"path,omitempty" jsonschema:"relative path inside the selected bundled skill, for example SKILL.md or skills/automator/SKILL.md; omit to list every file"`
+	Path string `json:"path,omitempty" jsonschema:"relative path inside the selected bundled skill, for example SKILL.md or wechatide/skills/automator/SKILL.md; omit to list every file"`
 }
 
 type skillDocument struct {

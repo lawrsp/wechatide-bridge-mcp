@@ -84,7 +84,7 @@ func TestMCPToolsOverStreamableHTTP(t *testing.T) {
 	for _, tool := range tools.Tools {
 		names = append(names, tool.Name)
 	}
-	if got := strings.Join(names, ","); got != "cli,cli_skill,wechatide,wechatide_bridge_skill,wechatide_skill" {
+	if got := strings.Join(names, ","); got != "cli,webridge_skill,wechatide" {
 		t.Fatalf("tools = %s", got)
 	}
 
@@ -249,81 +249,47 @@ func TestMCPSkillResources(t *testing.T) {
 	t.Cleanup(ts.Close)
 	session := connectClient(t, ts.URL+"/mcp")
 
-	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "wechatide_skill"})
+	res, err := session.CallTool(context.Background(), &mcp.CallToolParams{Name: "webridge_skill"})
 	if err != nil {
-		t.Fatalf("wechatide_skill: %v", err)
+		t.Fatalf("webridge_skill: %v", err)
 	}
 	list := decodeOutput[skillDocument](t, res)
 	if len(list.Files) != 25 {
 		t.Fatalf("files = %d, want 25: %v", len(list.Files), list.Files)
 	}
-	for _, want := range []string{"SKILL.md", "skills/automator/SKILL.md", "wechatide-tools/references/tools.yaml"} {
+	for _, want := range []string{"SKILL.md", "wechatide/references/tool-index.md", "wechatide/skills/automator/SKILL.md", "wechatide/wechatide-tools/references/tools.yaml"} {
 		if !containsString(list.Files, want) {
 			t.Errorf("files missing %q", want)
 		}
 	}
 
 	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "wechatide_skill",
+		Name:      "webridge_skill",
 		Arguments: map[string]any{"path": "SKILL.md"},
 	})
 	if err != nil {
 		t.Fatalf("read SKILL.md: %v", err)
 	}
 	root := decodeOutput[skillDocument](t, res)
+	if !strings.Contains(root.Content, "automator 与 sync_*") || !strings.Contains(root.Content, "业务功能") {
+		t.Error("root skill does not contain both command references")
+	}
+
+	if !strings.Contains(root.Content, "--auto-port") {
+		t.Error("root skill does not document --auto-port")
+	}
 	if !strings.Contains(root.Content, "运行前门禁") {
-		t.Errorf("root skill does not look like the upstream wechatide-skill: %q", root.Content[:200])
-	}
-
-	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "cli_skill"})
-	if err != nil {
-		t.Fatalf("cli_skill: %v", err)
-	}
-	cliList := decodeOutput[skillDocument](t, res)
-	if len(cliList.Files) != 1 || cliList.Files[0] != "SKILL.md" {
-		t.Fatalf("cli files = %v, want [SKILL.md]", cliList.Files)
-	}
-
-	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "cli_skill",
-		Arguments: map[string]any{"path": "SKILL.md"},
-	})
-	if err != nil {
-		t.Fatalf("read cli SKILL.md: %v", err)
-	}
-	cliRoot := decodeOutput[skillDocument](t, res)
-	if !strings.Contains(cliRoot.Content, "--auto-port") {
-		t.Error("cli skill does not document --auto-port")
-	}
-
-	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{Name: "wechatide_bridge_skill"})
-	if err != nil {
-		t.Fatalf("wechatide_bridge_skill: %v", err)
-	}
-	bridgeList := decodeOutput[skillDocument](t, res)
-	if len(bridgeList.Files) != 1 || bridgeList.Files[0] != "SKILL.md" {
-		t.Fatalf("bridge files = %v, want [SKILL.md]", bridgeList.Files)
-	}
-	res, err = session.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "wechatide_bridge_skill",
-		Arguments: map[string]any{"path": "SKILL.md"},
-	})
-	if err != nil {
-		t.Fatalf("read bridge SKILL.md: %v", err)
-	}
-	bridgeRoot := decodeOutput[skillDocument](t, res)
-	if !strings.Contains(bridgeRoot.Content, "wechatide/SKILL.md") || !strings.Contains(bridgeRoot.Content, "cli/SKILL.md") {
-		t.Error("bridge skill does not route to both sub-skills")
+		t.Error("root skill does not contain the wechatide gate")
 	}
 
 	resources, err := session.ListResources(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("ListResources: %v", err)
 	}
-	if len(resources.Resources) != 27 {
-		t.Fatalf("resources = %d, want 27", len(resources.Resources))
+	if len(resources.Resources) != 25 {
+		t.Fatalf("resources = %d, want 25", len(resources.Resources))
 	}
-	cliURI := "cli://skill/SKILL.md"
+	cliURI := "webridge://skill/SKILL.md"
 	if !containsResource(resources.Resources, cliURI) {
 		t.Fatalf("resource %q not listed", cliURI)
 	}
@@ -334,11 +300,11 @@ func TestMCPSkillResources(t *testing.T) {
 	if len(cliRead.Contents) != 1 || !strings.Contains(cliRead.Contents[0].Text, "--auto-port") {
 		t.Errorf("unexpected cli resource contents: %+v", cliRead.Contents)
 	}
-	bridgeURI := "wechatide-bridge://skill/SKILL.md"
-	if !containsResource(resources.Resources, bridgeURI) {
-		t.Fatalf("resource %q not listed", bridgeURI)
+	rootURI := "webridge://skill/SKILL.md"
+	if !containsResource(resources.Resources, rootURI) {
+		t.Fatalf("resource %q not listed", rootURI)
 	}
-	uri := "wechatide://skill/skills/automator/SKILL.md"
+	uri := "webridge://skill/wechatide/skills/automator/SKILL.md"
 	if !containsResource(resources.Resources, uri) {
 		t.Fatalf("resource %q not listed", uri)
 	}

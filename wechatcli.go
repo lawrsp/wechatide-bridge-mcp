@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"embed"
 	"errors"
 	"fmt"
 	"log"
@@ -19,16 +18,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-
-//go:embed wechatide-bridge-skills/cli
-var cliSkillFS embed.FS
-
-var cliSkill = skillGroup{
-	Name:    "cli",
-	FS:      cliSkillFS,
-	Root:    "wechatide-bridge-skills/cli",
-	URIBase: "cli://skill/",
-}
 
 // WeChatCLIState is returned by the cli tool for auto.
 type WeChatCLIState struct {
@@ -499,6 +488,5 @@ func (a *WeChatCLI) Register(server *mcp.Server) error {
 		return &mcp.CallToolResult{IsError: out.ExitCode != 0}, out, nil
 	})
 
-	addSkillTool(server, cliSkill)
-	return registerSkillResources(server, cliSkill)
+	return nil
 }

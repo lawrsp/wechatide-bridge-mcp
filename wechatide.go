@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"embed"
 	"errors"
 	"fmt"
 	"log"
@@ -15,16 +14,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
-
-//go:embed wechatide-bridge-skills/wechatide
-var wechatideSkillFS embed.FS
-
-var wechatideSkill = skillGroup{
-	Name:    "wechatide",
-	FS:      wechatideSkillFS,
-	Root:    "wechatide-bridge-skills/wechatide",
-	URIBase: "wechatide://skill/",
-}
 
 const maxWeChatIDEOutput = 64 << 10
 
@@ -211,7 +200,7 @@ func (w *WeChatIDE) command(ctx context.Context, args []string) (*exec.Cmd, erro
 func (w *WeChatIDE) Register(server *mcp.Server) error {
 	mcp.AddTool(server, &mcp.Tool{
 		Name:        "wechatide",
-		Description: "Forward one wechatide call to the bridge host. Use it for project windows, login, preview/upload, compile, debug and cloud operations. Returns exitCode, stdout, stderr and durationMs; a non-zero exit code is reported as a tool error with the output preserved. Read the bundled wechatide skill with wechatide_skill before guessing tool names or flags.",
+		Description: "Forward one wechatide call to the bridge host. Use it for project windows, login, preview/upload, compile, debug and cloud operations. Returns exitCode, stdout, stderr and durationMs; a non-zero exit code is reported as a tool error with the output preserved. Read the bundled skill with webridge_skill before guessing tool names or flags.",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in wechatideInput) (*mcp.CallToolResult, wechatideOutput, error) {
 		out, err := w.Run(ctx, in)
 		if err != nil {
@@ -222,6 +211,5 @@ func (w *WeChatIDE) Register(server *mcp.Server) error {
 		return &mcp.CallToolResult{IsError: out.ExitCode != 0}, out, nil
 	})
 
-	addSkillTool(server, wechatideSkill)
-	return registerSkillResources(server, wechatideSkill)
+	return nil
 }
